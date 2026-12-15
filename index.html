@@ -1,0 +1,147 @@
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS | Command Interface</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#040b13;color:#a8eaff;font:15px system-ui}
+header{padding:24px;border-bottom:1px solid #16465b;letter-spacing:5px}
+small{color:#70a8b9}
+main{max-width:1100px;margin:auto;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+section{border:1px solid #16465b;background:#081522;padding:22px;border-radius:12px}
+h2{font-size:13px;letter-spacing:3px}
+button,input,select{background:#0b2434;color:#b9efff;border:1px solid #28748c;border-radius:6px;padding:12px;margin:4px;font:inherit}
+button{cursor:pointer}
+button:hover{background:#16465b}
+.core{width:220px;height:220px;border:2px solid #54dfff;border-radius:50%;margin:30px auto;display:grid;place-items:center;box-shadow:0 0 40px #00bfff55,inset 0 0 40px #00bfff55;position:relative}
+.core:before{content:"";position:absolute;inset:12px;border:5px dashed #248ba9;border-radius:50%;animation:spin 20s linear infinite}
+.core:after{content:"";position:absolute;inset:40px;border:1px solid #54dfff;border-radius:50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+#log{height:250px;overflow:auto;white-space:pre-wrap;line-height:1.7}
+video{width:100%;max-height:230px}
+input{width:70%}
+select{max-width:100%}
+footer{text-align:center;padding:20px;color:#70a8b9}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>J.A.R.V.I.S. <small>/ PERSONAL COMMAND SYSTEM</small></header>
+<main>
+<section>
+<h2>VOICE INTERFACE</h2>
+<div class="core"><strong>JARVIS</strong></div>
+<p id="status" style="text-align:center">STANDBY • LOCAL MODE</p>
+<button onclick="listen()">Activate microphone</button>
+<button onclick="speechSynthesis.cancel()">Mute</button>
+<select id="voices"></select>
+</section>
+<section>
+<h2>COMMAND TERMINAL</h2>
+<div id="log" aria-live="polite">JARVIS: Systems online, Boss. Try asking for the time, date, or help.</div>
+<form onsubmit="event.preventDefault();command(document.getElementById('cmd').value);document.getElementById('cmd').value=''">
+<input id="cmd" placeholder="Enter command">
+<button>Send</button>
+</form>
+<button onclick="window.open('https://chatgpt.com/','_blank','noopener')">Open ChatGPT</button>
+<button onclick="window.open('https://mail.google.com/','_blank','noopener')">Open Gmail</button>
+</section>
+<section>
+<h2>SCREEN FEED</h2>
+<video id="screen" autoplay muted playsinline></video>
+<button onclick="share()">Share screen</button>
+<button onclick="stopShare()">Stop sharing</button>
+<p><small>Local preview only. No AI screen analysis or recording.</small></p>
+</section>
+<section>
+<h2>SYSTEM CAPABILITIES</h2>
+<p>Voice output • browser speech recognition • basic commands</p>
+<p>AI reasoning: not connected</p>
+<p>Email automation: not connected</p>
+<p>Computer control: not connected</p>
+<small>Browser support may vary.</small>
+</section>
+</main>
+<footer>JARVIS / V001 • BROWSER PROTOTYPE</footer>
+<script>
+const log=document.getElementById('log');
+const status=document.getElementById('status');
+const sel=document.getElementById('voices');
+let stream;
+
+function voices(){
+let v=speechSynthesis.getVoices();
+sel.replaceChildren();
+v.forEach((x,i)=>sel.add(new Option(x.name+' ('+x.lang+')',i)));
+let i=v.findIndex(x=>x.lang==='en-GB');
+if(i>=0)sel.value=i;
+}
+voices();
+speechSynthesis.onvoiceschanged=voices;
+
+function say(t){
+log.textContent+='\nJARVIS: '+t;
+log.scrollTop=log.scrollHeight;
+let u=new SpeechSynthesisUtterance(t);
+u.voice=speechSynthesis.getVoices()[Number(sel.value)]||null;
+u.rate=.92;
+u.pitch=.85;
+speechSynthesis.speak(u);
+}
+
+function command(t){
+if(!t.trim())return;
+log.textContent+='\nYOU: '+t;
+let s=t.toLowerCase();
+if(/time/.test(s))
+say('The time is '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
+else if(/date|day is/.test(s))
+say('Today is '+new Date().toLocaleDateString(undefined,{dateStyle:'full'}));
+else if(/hello|hey|hi jarvis/.test(s))
+say('At your service, Boss.');
+else if(/help|capabilities/.test(s))
+say('I can tell the time and date, greet you, and provide a local screen preview.');
+else
+say('My AI brain is not connected yet, Boss.');
+}
+
+function listen(){
+let R=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!R){
+say('Speech recognition is unavailable in this browser. Please type a command.');
+return;
+}
+let r=new R();
+r.lang='en-US';
+r.onstart=()=>status.textContent='LISTENING';
+r.onresult=e=>command(e.results[0][0].transcript);
+r.onerror=()=>{
+status.textContent='MICROPHONE UNAVAILABLE';
+say('Please check browser microphone permissions.');
+};
+r.onend=()=>status.textContent='STANDBY • LOCAL MODE';
+try{r.start()}catch(e){say('Could not start microphone.')}
+}
+
+async function share(){
+try{
+stopShare();
+stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+document.getElementById('screen').srcObject=stream;
+stream.getVideoTracks()[0].onended=stopShare;
+}catch(e){say('Screen sharing was unavailable or cancelled.')}
+}
+
+function stopShare(){
+if(stream){
+stream.getTracks().forEach(t=>t.stop());
+stream=null;
+}
+document.getElementById('screen').srcObject=null;
+}
+</script>
+</body>
+</html>
